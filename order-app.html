@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pure Cut Orders</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap');
+  :root {
+    --bg:#0f1117; --surface:#1a1d27; --card:#22263a;
+    --accent:#f5a623; --accent-h:#ffbe4d;
+    --ag:rgba(245,166,35,0.25); --as:rgba(245,166,35,0.15);
+    --green:#4caf82; --red:#e05c5c; --blue:#4fc3f7; --purple:#b388ff;
+    --text:#e8eaf6; --muted:#7b7f9e; --border:#2e3250;
+  }
+  body.tb { --accent:#00e5ff; --accent-h:#40eeff; --ag:rgba(0,229,255,0.22); --as:rgba(0,229,255,0.12); }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+  /* HEADER */
+  header{background:var(--surface);border-bottom:2px solid var(--border);padding:10px 22px;display:flex;align-items:center;gap:12px;flex-shrink:0;}
+  .hbrand{display:flex;align-items:center;gap:11px;}
+  .chk{width:46px;height:44px;flex-shrink:0;}
+  header h1{font-family:'Bebas Neue',sans-serif;font-size:1.75rem;letter-spacing:3px;color:var(--accent);line-height:1;transition:color .3s;}
+  .sbar{display:flex;margin-left:16px;align-items:stretch;}
+  .sp{padding:5px 13px;font-size:.65rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);border:1px solid var(--border);background:var(--bg);transition:all .2s;display:flex;align-items:center;justify-content:center;}
+  .sp:first-child{border-radius:20px 0 0 20px;} .sp:last-child{border-radius:0 20px 20px 0;}
+  .sp.active{background:var(--accent);color:#000;border-color:var(--accent);}
+  .sp.done{background:var(--green);color:#fff;border-color:var(--green);}
+  /* Live mini-card preview beside step bar */
+  .order-preview{margin-left:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 12px;background:var(--card);border:1px solid var(--border);border-radius:20px;min-height:32px;transition:all .2s;}
+  .prev-empty{font-size:.68rem;color:var(--muted);letter-spacing:.5px;font-style:italic;}
+
+  /* THEME TOGGLE */
+  .thm{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:22px;padding:5px 10px 5px 13px;cursor:pointer;transition:border-color .2s;user-select:none;}
+  .thm:hover{border-color:var(--accent);}
+  .thm-lbl{font-size:.68rem;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted);}
+  .swatches{display:flex;gap:5px;align-items:center;}
+  .sw{width:18px;height:18px;border-radius:50%;border:2px solid transparent;transition:all .15s;cursor:pointer;}
+  .sw.or{background:#f5a623;} .sw.bl{background:#00e5ff;}
+  .sw.on{border-color:var(--text);transform:scale(1.18);}
+  .hct{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:5px 13px;font-size:.8rem;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:10px;}
+  .hct span{color:var(--accent);font-family:'Bebas Neue',sans-serif;font-size:1.05rem;transition:color .3s;}
+
+  /* LAYOUT */
+  .mw{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+  .bp{flex:1;min-height:0;padding:20px 30px 14px;overflow-y:auto;border-bottom:3px solid var(--border);}
+  .qs{height:50%;flex-shrink:0;display:flex;flex-direction:column;background:var(--surface);overflow:hidden;}
+
+  @keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes so{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(120%)}}
+  .ss{display:none;} .ss.active{display:flex;flex-direction:column;animation:fi .22s ease;}
+
+  .slbl{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:2px;color:var(--muted);margin-bottom:14px;}
+  .bg{display:flex;flex-wrap:wrap;gap:14px;}
+  .cb{background:var(--card);border:2px solid var(--border);color:var(--text);font-family:'Bebas Neue',sans-serif;letter-spacing:2px;border-radius:14px;cursor:pointer;transition:all .15s;text-align:center;user-select:none;}
+  .cb:active{transform:scale(.97);}
+
+  /* type buttons */
+  .tb2{font-size:2.1rem;padding:34px 0;flex:1;min-width:190px;}
+  .tb2:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 8px 28px var(--ag);}
+  .tb2.sel{background:var(--accent);border-color:var(--accent);color:#000;box-shadow:0 8px 28px var(--ag);}
+  /* number */
+  .nb{font-size:2.1rem;padding:22px 0;width:88px;min-width:88px;}
+  .nb:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 5px 16px var(--as);}
+  .nb.sel{background:var(--accent);border-color:var(--accent);color:#000;}
+  /* cut */
+  .cutb{font-size:1.4rem;padding:24px 30px;min-width:145px;}
+  .cutb:hover{border-color:var(--purple);color:var(--purple);box-shadow:0 5px 16px rgba(179,136,255,.15);}
+  .cutb.sel{background:var(--purple);border-color:var(--purple);color:#000;}
+  /* weight */
+  .wb{font-size:1.2rem;padding:18px 20px;min-width:105px;}
+  .wb:hover{border-color:var(--accent);color:var(--accent);box-shadow:0 5px 16px var(--as);}
+  .wb.sel{background:var(--accent);border-color:var(--accent);color:#000;}
+
+  .nr{display:flex;align-items:center;gap:14px;margin-top:20px;}
+  .nsp{flex:1;}
+  .nb2{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:2px;padding:14px 30px;border-radius:10px;border:none;cursor:pointer;transition:all .15s;}
+  .bk{background:var(--card);color:var(--muted);border:2px solid var(--border);flex-shrink:0;}
+  .bk:hover{border-color:var(--muted);color:var(--text);}
+  .bcf{background:var(--accent);color:#000;flex:1;max-width:320px;font-size:1.2rem;letter-spacing:3px;transition:background .2s,transform .15s;}
+  .bcf:hover{background:var(--accent-h);transform:translateY(-1px);}
+  .bcf:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;transform:none;}
+  .bsf{background:var(--green);color:#fff;flex:1;max-width:320px;font-size:1.2rem;letter-spacing:3px;}
+  .bsf:hover{background:#5dd99a;transform:translateY(-1px);}
+  .bsf:disabled{background:var(--border);color:var(--muted);cursor:not-allowed;transform:none;}
+
+  /* QUEUE */
+  .qh{padding:9px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .qh h2{font-family:'Bebas Neue',sans-serif;font-size:1.15rem;letter-spacing:2px;}
+  .qbdg{background:var(--accent);color:#000;font-family:'Bebas Neue',sans-serif;font-size:.9rem;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-left:auto;transition:background .3s;}
+  .ql{flex:1;overflow-x:auto;overflow-y:hidden;padding:10px 12px;display:flex;flex-direction:row;gap:11px;align-items:flex-start;}
+  .ql::-webkit-scrollbar{height:4px;} .ql::-webkit-scrollbar-track{background:transparent;} .ql::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+  .qe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:.85rem;text-align:center;width:100%;padding:8px;}
+  .qe .ei{font-size:1.8rem;opacity:.3;}
+
+  /* ORDER CARD */
+  .oc{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px 12px;flex-shrink:0;width:225px;transition:border-color .15s;animation:fi .2s ease;}
+  .oc:hover{border-color:var(--muted);}
+  .oc.editing{border-color:var(--blue);}
+  .oc.sending{animation:so .42s ease forwards;}
+  .on2{font-family:'Bebas Neue',sans-serif;font-size:.82rem;letter-spacing:1px;color:var(--muted);margin-bottom:5px;display:block;}
+  .tqp{display:inline-flex;align-items:center;border-radius:20px;overflow:hidden;font-family:'Bebas Neue',sans-serif;font-size:.8rem;letter-spacing:1px;margin-bottom:7px;}
+  .tqpt{padding:4px 10px;font-weight:700;text-transform:uppercase;}
+  .tqpn{padding:4px 9px;font-size:.88rem;}
+  .tqc .tqpt{background:rgba(79,195,247,.22);color:var(--blue);}
+  .tqc .tqpn{background:rgba(79,195,247,.38);color:var(--blue);}
+  .tqp2 .tqpt{background:rgba(76,175,130,.20);color:var(--green);}
+  .tqp2 .tqpn{background:rgba(76,175,130,.38);color:var(--green);}
+  .od{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:9px;}
+  .dc{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 7px;color:var(--text);font-weight:500;font-size:.75rem;}
+  .cc{background:rgba(179,136,255,.12);border-color:rgba(179,136,255,.25);color:var(--purple);}
+
+  /* LABELED ACTION BUTTONS */
+  .oca{display:flex;gap:5px;}
+  .lb{flex:1;height:30px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-family:'DM Sans',sans-serif;font-size:.7rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;display:flex;align-items:center;justify-content:center;transition:all .12s;white-space:nowrap;}
+  .lb.eb:hover{border-color:var(--blue);color:var(--blue);background:rgba(79,195,247,.08);}
+  .lb.db:hover{border-color:var(--red);color:var(--red);background:rgba(224,92,92,.08);}
+  .lb.sb:hover{border-color:var(--green);color:var(--green);background:rgba(76,175,130,.08);}
+
+  /* QUEUE FOOTER */
+  .qf{padding:8px 12px;border-top:1px solid var(--border);display:flex;justify-content:center;align-items:center;gap:10px;flex-shrink:0;}
+  .bhist{font-family:'Bebas Neue',sans-serif;font-size:.9rem;letter-spacing:1px;padding:9px 16px;border-radius:9px;border:2px solid var(--border);background:var(--card);color:var(--muted);cursor:pointer;transition:all .15s;flex-shrink:0;}
+  .bhist:hover{border-color:var(--purple);color:var(--purple);}
+  .bva{font-family:'Bebas Neue',sans-serif;font-size:.9rem;letter-spacing:1px;padding:9px 16px;border-radius:9px;border:none;background:var(--accent);color:#000;cursor:pointer;transition:all .2s;flex-shrink:0;min-width:180px;max-width:240px;}
+  .bva:hover{background:var(--accent-h);}
+
+  /* MODALS */
+  .mo{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;align-items:center;justify-content:center;}
+  .mo.open{display:flex;animation:fi .2s ease;}
+  .md{background:var(--surface);border:2px solid var(--border);border-radius:18px;padding:30px;width:480px;max-width:95vw;box-shadow:0 32px 80px rgba(0,0,0,.6);}
+  .md h2{font-family:'Bebas Neue',sans-serif;font-size:1.7rem;letter-spacing:3px;margin-bottom:18px;}
+  .md h2.ac{color:var(--accent);transition:color .3s;}
+  .md h2.bl{color:var(--blue);}
+  .md h2.pu{color:var(--purple);}
+  .sr{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);}
+  .sr .sl{color:var(--muted);font-size:.76rem;text-transform:uppercase;letter-spacing:1px;}
+  .sr .sv{font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:1px;}
+  .ma{display:flex;gap:11px;margin-top:22px;}
+  .mb{font-family:'Bebas Neue',sans-serif;font-size:1.05rem;letter-spacing:1px;padding:12px 16px;border-radius:10px;border:none;cursor:pointer;transition:all .15s;flex:1;}
+  .mc{background:var(--card);color:var(--muted);border:2px solid var(--border);}
+  .mc:hover{border-color:var(--red);color:var(--red);}
+  .mok{background:var(--green);color:#fff;flex:2;}
+  .mok:hover{background:#5dd99a;}
+  .med{background:var(--blue);color:#000;flex:2;}
+  .med:hover{background:#7dd4f7;}
+  .mdl{background:var(--red);color:#fff;flex:2;}
+  .mdl:hover{background:#e87272;}
+  .eg{margin-bottom:13px;}
+  .egl{font-size:.74rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:7px;}
+  .ebr{display:flex;flex-wrap:wrap;gap:6px;}
+  .ec{font-family:'Bebas Neue',sans-serif;font-size:.92rem;letter-spacing:1px;padding:7px 13px;border-radius:8px;border:2px solid var(--border);background:var(--card);color:var(--text);cursor:pointer;transition:all .12s;}
+  .ec:hover{border-color:var(--blue);color:var(--blue);}
+  .ec.sl2{background:var(--blue);border-color:var(--blue);color:#000;}
+  .dw{background:rgba(224,92,92,.08);border:1px solid rgba(224,92,92,.3);border-radius:10px;padding:12px;color:var(--red);font-size:.87rem;margin-bottom:6px;}
+  .hc{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:8px 10px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:.78rem;}
+  .ht{color:var(--muted);font-size:.72rem;margin-left:auto;white-space:nowrap;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hbrand">
+    <!-- Chonky stick chicken: short wide body, dot eyes, beak just below eyes, 1 hair, wattle, wings, two tiny legs -->
+    <svg class="chk" viewBox="0 0 52 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <!-- Chonky square head — shorter, wider, slightly flared sides for chonk -->
+      <path d="M8,8 L44,8 L46,34 L6,34 Z" fill="var(--card)" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
+      <!-- Dot eyes — high up -->
+      <circle cx="19" cy="17" r="2.8" fill="var(--accent)"/>
+      <circle cx="33" cy="17" r="2.8" fill="var(--accent)"/>
+      <!-- Centered downward triangle beak — just below eyes, not touching -->
+      <polygon points="23,22 29,22 26,27" fill="var(--accent)"/>
+      <!-- Red wattle — short drop below beak -->
+      <line x1="26" y1="27" x2="26" y2="32" stroke="#e05c5c" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Single center hair spike on top -->
+      <line x1="26" y1="8" x2="26" y2="2" stroke="#e05c5c" stroke-width="2.2" stroke-linecap="round"/>
+      <!-- Wings: short diagonal lines from sides -->
+      <line x1="8"  y1="18" x2="2"  y2="24" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <line x1="44" y1="18" x2="50" y2="24" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <!-- Two tiny straight legs -->
+      <line x1="20" y1="34" x2="20" y2="44" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      <line x1="32" y1="34" x2="32" y2="44" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <h1>Pure Cut Orders</h1>
+  </div>
+
+  <div class="sbar">
+    <div class="sp active" id="pill-1">Type</div>
+    <div class="sp" id="pill-2">#</div>
+    <div class="sp" id="pill-3">Cut</div>
+    <div class="sp" id="pill-4">Weight</div>
+  </div>
+
+  <!-- Live order preview — fills in as user picks each field -->
+  <div class="order-preview" id="order-preview">
+    <span class="prev-empty" id="prev-empty">building order...</span>
+  </div>
+
+  <div class="thm" onclick="toggleTheme()" title="Switch accent color">
+    <span class="thm-lbl">Theme</span>
+    <div class="swatches">
+      <div class="sw or on" id="sw-or"></div>
+      <div class="sw bl" id="sw-bl"></div>
+    </div>
+  </div>
+
+  <div class="hct">Queued: <span id="order-count">0</span></div>
+</header>
+
+<div class="mw">
+  <div class="bp">
+
+    <!-- Step 1 -->
+    <div class="ss active" id="step-1">
+      <div class="slbl">Step 1 &mdash; Select Order Type</div>
+      <div class="bg">
+        <button class="cb tb2" onclick="pick('type','Combo',this)">COMBO</button>
+        <button class="cb tb2" onclick="pick('type','Pallet',this)">PALLET</button>
+      </div>
+      <div class="nr">
+        <div class="nsp"></div>
+        <button class="nb2 bcf" id="next-1" onclick="goStep(2)" disabled>CONFIRM</button>
+        <div class="nsp"></div>
+      </div>
+    </div>
+
+    <!-- Step 2 -->
+    <div class="ss" id="step-2">
+      <div class="slbl">Step 2 &mdash; Select Quantity</div>
+      <div class="bg">
+        <button class="cb nb" onclick="pick('number','1',this)">1</button>
+        <button class="cb nb" onclick="pick('number','2',this)">2</button>
+        <button class="cb nb" onclick="pick('number','3',this)">3</button>
+        <button class="cb nb" onclick="pick('number','4',this)">4</button>
+        <button class="cb nb" onclick="pick('number','5',this)">5</button>
+        <button class="cb nb" onclick="pick('number','6',this)">6</button>
+        <button class="cb nb" onclick="pick('number','7',this)">7</button>
+      </div>
+      <div class="nr">
+        <button class="nb2 bk" onclick="goStep(1)">&larr; BACK</button>
+        <button class="nb2 bcf" id="next-2" onclick="goStep(3)" disabled>CONFIRM</button>
+        <div class="nsp"></div>
+      </div>
+    </div>
+
+    <!-- Step 3 -->
+    <div class="ss" id="step-3">
+      <div class="slbl">Step 3 &mdash; Select Cut</div>
+      <div class="bg">
+        <button class="cb cutb" onclick="pick('cut','Chunks',this)">CHUNKS</button>
+        <button class="cb cutb" onclick="pick('cut','Trim',this)">TRIM</button>
+        <button class="cb cutb" onclick="pick('cut','6 oz. Fillets',this)">6 OZ. FILLETS</button>
+      </div>
+      <div class="nr">
+        <button class="nb2 bk" onclick="goStep(2)">&larr; BACK</button>
+        <button class="nb2 bcf" id="next-3" onclick="goStep(4)" disabled>CONFIRM</button>
+        <div class="nsp"></div>
+      </div>
+    </div>
+
+    <!-- Step 4 -->
+    <div class="ss" id="step-4">
+      <div class="slbl">Step 4 &mdash; Select Weight</div>
+      <div class="bg">
+        <button class="cb wb" onclick="pick('weight','10 LBS',this)">10 LBS</button>
+        <button class="cb wb" onclick="pick('weight','20 LBS',this)">20 LBS</button>
+        <button class="cb wb" onclick="pick('weight','30 LBS',this)">30 LBS</button>
+        <button class="cb wb" onclick="pick('weight','40 LBS',this)">40 LBS</button>
+        <button class="cb wb" onclick="pick('weight','50 LBS',this)">50 LBS</button>
+        <button class="cb wb" onclick="pick('weight','60 LBS',this)">60 LBS</button>
+        <button class="cb wb" onclick="pick('weight','70 LBS',this)">70 LBS</button>
+        <button class="cb wb" onclick="pick('weight','80 LBS',this)">80 LBS</button>
+      </div>
+      <div class="nr">
+        <button class="nb2 bk" onclick="goStep(3)">&larr; BACK</button>
+        <button class="nb2 bsf" id="next-4" onclick="openCM()" disabled>SUBMIT ORDER</button>
+        <div class="nsp"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="qs">
+    <div class="qh">
+      <h2>Order Queue</h2>
+      <div class="qbdg" id="q-badge">0</div>
+    </div>
+    <div class="ql" id="queue-list">
+      <div class="qe" id="queue-empty">
+        <div class="ei">&#128230;</div>
+        <div>No orders yet. Use the builder above.</div>
+      </div>
+    </div>
+    <div class="qf">
+      <button class="bhist" onclick="openHist()">SENT HISTORY</button>
+      <button class="bva" id="btn-va" onclick="openAll()" style="display:none">VIEW ALL ORDERS</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm New -->
+<div class="mo" id="mo-cf">
+  <div class="md">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px;">
+      <svg width="46" height="44" viewBox="0 0 52 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M8,8 L44,8 L46,34 L6,34 Z" fill="var(--card)" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="19" cy="17" r="2.8" fill="var(--accent)"/>
+        <circle cx="33" cy="17" r="2.8" fill="var(--accent)"/>
+        <polygon points="23,22 29,22 26,27" fill="var(--accent)"/>
+        <line x1="26" y1="27" x2="26" y2="32" stroke="#e05c5c" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="26" y1="8" x2="26" y2="2" stroke="#e05c5c" stroke-width="2.2" stroke-linecap="round"/>
+        <line x1="8"  y1="18" x2="2"  y2="24" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <line x1="44" y1="18" x2="50" y2="24" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <line x1="20" y1="34" x2="20" y2="44" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+        <line x1="32" y1="34" x2="32" y2="44" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <h2 class="ac" style="margin-bottom:0">Confirm Order</h2>
+    </div>
+    <div class="sr"><div class="sl">Order Type</div><div class="sv" id="cf-t">-</div></div>
+    <div class="sr"><div class="sl">Cut</div><div class="sv" id="cf-c">-</div></div>
+    <div class="sr"><div class="sl">Weight</div><div class="sv" id="cf-w">-</div></div>
+    <div class="ma">
+      <button class="mb mc" onclick="closeM('mo-cf')">CANCEL</button>
+      <button class="mb mok" onclick="addOrder()">&#10003; ADD TO QUEUE</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit -->
+<div class="mo" id="mo-ed">
+  <div class="md">
+    <h2 class="bl">Edit Order <span id="eon"></span></h2>
+    <div class="eg"><div class="egl">Order Type</div>
+      <div class="ebr" id="et">
+        <button class="ec" onclick="ep('type','Combo',this)">COMBO</button>
+        <button class="ec" onclick="ep('type','Pallet',this)">PALLET</button>
+      </div>
+    </div>
+    <div class="eg"><div class="egl">#</div>
+      <div class="ebr" id="en">
+        <button class="ec" onclick="ep('number','1',this)">1</button>
+        <button class="ec" onclick="ep('number','2',this)">2</button>
+        <button class="ec" onclick="ep('number','3',this)">3</button>
+        <button class="ec" onclick="ep('number','4',this)">4</button>
+        <button class="ec" onclick="ep('number','5',this)">5</button>
+        <button class="ec" onclick="ep('number','6',this)">6</button>
+        <button class="ec" onclick="ep('number','7',this)">7</button>
+      </div>
+    </div>
+    <div class="eg"><div class="egl">Cut</div>
+      <div class="ebr" id="ec2">
+        <button class="ec" onclick="ep('cut','Chunks',this)">CHUNKS</button>
+        <button class="ec" onclick="ep('cut','Trim',this)">TRIM</button>
+        <button class="ec" onclick="ep('cut','6 oz. Fillets',this)">6 OZ. FILLETS</button>
+      </div>
+    </div>
+    <div class="eg"><div class="egl">Weight</div>
+      <div class="ebr" id="ew">
+        <button class="ec" onclick="ep('weight','10 LBS',this)">10 LBS</button>
+        <button class="ec" onclick="ep('weight','20 LBS',this)">20 LBS</button>
+        <button class="ec" onclick="ep('weight','30 LBS',this)">30 LBS</button>
+        <button class="ec" onclick="ep('weight','40 LBS',this)">40 LBS</button>
+        <button class="ec" onclick="ep('weight','50 LBS',this)">50 LBS</button>
+        <button class="ec" onclick="ep('weight','60 LBS',this)">60 LBS</button>
+        <button class="ec" onclick="ep('weight','70 LBS',this)">70 LBS</button>
+        <button class="ec" onclick="ep('weight','80 LBS',this)">80 LBS</button>
+      </div>
+    </div>
+    <div class="ma">
+      <button class="mb mc" onclick="closeM('mo-ed')">CANCEL</button>
+      <button class="mb med" onclick="saveEdit()">&#10003; SAVE CHANGES</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete -->
+<div class="mo" id="mo-dl">
+  <div class="md">
+    <h2 style="color:var(--red)">Delete Order</h2>
+    <div class="dw">&#9888; Remove <strong id="don"></strong> from the queue? This cannot be undone.</div>
+    <div class="ma">
+      <button class="mb mc" onclick="closeM('mo-dl')">CANCEL</button>
+      <button class="mb mdl" onclick="doDelete()">DELETE</button>
+    </div>
+  </div>
+</div>
+
+<!-- View All -->
+<div class="mo" id="mo-va">
+  <div class="md" style="width:560px;max-width:95vw;">
+    <h2 class="ac">All Orders</h2>
+    <div id="val" style="max-height:370px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;"></div>
+    <div class="ma"><button class="mb mc" onclick="closeM('mo-va')">CLOSE</button></div>
+  </div>
+</div>
+
+<!-- History -->
+<div class="mo" id="mo-hi">
+  <div class="md" style="width:540px;max-width:95vw;">
+    <h2 class="pu">&#128337; Sent History</h2>
+    <div id="hil" style="max-height:390px;overflow-y:auto;display:flex;flex-direction:column;gap:7px;"></div>
+    <div class="ma"><button class="mb mc" onclick="closeM('mo-hi')">CLOSE</button></div>
+  </div>
+</div>
+
+<script>
+  const draft={type:null,number:null,cut:null,weight:null};
+  let step=1, orders=[], hist=[], ctr=1000, eid=null, did=null;
+  const ed={type:null,number:null,cut:null,weight:null};
+  const nm={type:'next-1',number:'next-2',cut:'next-3',weight:'next-4'};
+  let theme='or';
+
+  function toggleTheme(){
+    if(theme==='or'){
+      theme='bl'; document.body.classList.add('tb');
+      document.getElementById('sw-or').classList.remove('on');
+      document.getElementById('sw-bl').classList.add('on');
+    } else {
+      theme='or'; document.body.classList.remove('tb');
+      document.getElementById('sw-or').classList.add('on');
+      document.getElementById('sw-bl').classList.remove('on');
+    }
+  }
+
+  function updatePreview() {
+    const p = document.getElementById('order-preview');
+    const e = document.getElementById('prev-empty');
+    const hasAny = draft.type || draft.number || draft.cut || draft.weight;
+    e.style.display = hasAny ? 'none' : 'inline';
+    // Remove old preview elements
+    p.querySelectorAll('.tqp,.dc,.cc,.prev-dc').forEach(el => el.remove());
+    if (draft.type || draft.number) {
+      const tc = draft.type === 'Combo' ? 'tqc' : 'tqp2';
+      const pill = document.createElement('div');
+      pill.className = 'tqp ' + (draft.type ? tc : 'tqc');
+      if (draft.type) {
+        const t = document.createElement('span'); t.className='tqpt'; t.textContent=draft.type; pill.appendChild(t);
+      }
+      if (draft.number) {
+        const n = document.createElement('span'); n.className='tqpn'; n.textContent=draft.number; pill.appendChild(n);
+      }
+      p.appendChild(pill);
+    }
+    if (draft.cut) {
+      const c = document.createElement('div'); c.className='dc cc'; c.textContent=draft.cut; p.appendChild(c);
+    }
+    if (draft.weight) {
+      const w = document.createElement('div'); w.className='dc'; w.textContent=draft.weight; p.appendChild(w);
+    }
+  }
+
+  function pick(f,v,btn){
+    draft[f]=v;
+    btn.closest('.bg').querySelectorAll('.cb').forEach(b=>b.classList.remove('sel'));
+    btn.classList.add('sel');
+    document.getElementById(nm[f]).disabled=false;
+    updatePreview();
+  }
+
+  function goStep(n){
+    document.getElementById('step-'+step).classList.remove('active');
+    document.getElementById('pill-'+step).classList.remove('active');
+    document.getElementById('pill-'+step).classList.add('done');
+    step=n;
+    document.getElementById('step-'+step).classList.add('active');
+    document.getElementById('pill-'+step).classList.remove('done');
+    document.getElementById('pill-'+step).classList.add('active');
+  }
+
+  function resetB(){
+    draft.type=null; draft.number=null; draft.cut=null; draft.weight=null; step=1;
+    document.querySelectorAll('.ss').forEach(s=>s.classList.remove('active'));
+    document.querySelectorAll('.cb').forEach(b=>b.classList.remove('sel'));
+    document.querySelectorAll('.sp').forEach((p,i)=>{p.classList.remove('active','done');if(i===0)p.classList.add('active');});
+    ['next-1','next-2','next-3','next-4'].forEach(id=>document.getElementById(id).disabled=true);
+    document.getElementById('step-1').classList.add('active');
+    updatePreview();
+  }
+
+  function openCM(){
+    document.getElementById('cf-t').textContent = draft.type + ' #' + draft.number;
+    document.getElementById('cf-c').textContent = draft.cut;
+    document.getElementById('cf-w').textContent = draft.weight;
+    openM('mo-cf');
+  }
+
+  function addOrder(){
+    const id=++ctr;
+    orders.push({id,type:draft.type,number:draft.number,cut:draft.cut,weight:draft.weight});
+    closeM('mo-cf'); resetB(); renderQ();
+  }
+
+  function mkCard(o){
+    const tc=o.type==='Combo'?'tqc':'tqp2';
+    const c=document.createElement('div');
+    c.className='oc'; c.id='oc-'+o.id;
+    c.innerHTML=
+      '<span class="on2">PO-'+o.id+'</span>'+
+      '<div class="tqp '+tc+'"><span class="tqpt">'+o.type+'</span><span class="tqpn">'+o.number+'</span></div>'+
+      '<div class="od"><div class="dc">'+o.weight+'</div><div class="dc cc">'+o.cut+'</div></div>'+
+      '<div class="oca">'+
+        '<button class="lb eb" onclick="openEdit('+o.id+')">Edit</button>'+
+        '<button class="lb db" onclick="openDel('+o.id+')">Delete</button>'+
+        '<button class="lb sb" onclick="sendO('+o.id+')">Send</button>'+
+      '</div>';
+    return c;
+  }
+
+  function renderQ(){
+    const l=document.getElementById('queue-list');
+    const e=document.getElementById('queue-empty');
+    const va=document.getElementById('btn-va');
+    document.getElementById('q-badge').textContent=orders.length;
+    document.getElementById('order-count').textContent=orders.length;
+    va.style.display=orders.length>0?'block':'none';
+    l.querySelectorAll('.oc').forEach(c=>c.remove());
+    e.style.display=orders.length===0?'flex':'none';
+    orders.forEach(o=>l.appendChild(mkCard(o)));
+  }
+
+  function sendO(id){
+    const c=document.getElementById('oc-'+id);
+    const o=orders.find(x=>x.id===id);
+    if(!o||!c)return;
+    c.classList.add('sending');
+    setTimeout(()=>{
+      const now=new Date();
+      hist.unshift({...o,sat:now.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),sdt:now.toLocaleDateString()});
+      orders=orders.filter(x=>x.id!==id); renderQ();
+    },430);
+  }
+
+  function openEdit(id){
+    eid=id; const o=orders.find(x=>x.id===id);
+    ed.type=o.type; ed.number=o.number; ed.cut=o.cut; ed.weight=o.weight;
+    document.getElementById('eon').textContent='PO-'+id;
+    document.querySelectorAll('#et .ec').forEach(b=>b.classList.toggle('sl2',b.textContent.toLowerCase()===o.type.toLowerCase()));
+    document.querySelectorAll('#en .ec').forEach(b=>b.classList.toggle('sl2',b.textContent===o.number));
+    document.querySelectorAll('#ec2 .ec').forEach(b=>b.classList.toggle('sl2',b.textContent.toLowerCase()===o.cut.toLowerCase()));
+    document.querySelectorAll('#ew .ec').forEach(b=>b.classList.toggle('sl2',b.textContent===o.weight));
+    document.querySelectorAll('.oc').forEach(c=>c.classList.remove('editing'));
+    const c=document.getElementById('oc-'+id); if(c)c.classList.add('editing');
+    openM('mo-ed');
+  }
+
+  function ep(f,v,btn){
+    ed[f]=v;
+    const g={type:'#et',number:'#en',cut:'#ec2',weight:'#ew'};
+    document.querySelectorAll(g[f]+' .ec').forEach(b=>b.classList.remove('sl2'));
+    btn.classList.add('sl2');
+  }
+
+  function saveEdit(){
+    const o=orders.find(x=>x.id===eid);
+    if(o){o.type=ed.type;o.number=ed.number;o.cut=ed.cut;o.weight=ed.weight;}
+    closeM('mo-ed');
+    document.querySelectorAll('.oc').forEach(c=>c.classList.remove('editing'));
+    renderQ();
+  }
+
+  function openDel(id){did=id;document.getElementById('don').textContent='PO-'+id;openM('mo-dl');}
+  function doDelete(){orders=orders.filter(o=>o.id!==did);closeM('mo-dl');renderQ();}
+
+  function openAll(){
+    const ct=document.getElementById('val'); ct.innerHTML='';
+    orders.forEach(o=>{
+      const tc=o.type==='Combo'?'tqc':'tqp2';
+      const r=document.createElement('div');
+      r.style.cssText='display:flex;align-items:center;gap:7px;padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:8px;flex-wrap:wrap;';
+      r.innerHTML=
+        '<span class="on2" style="margin-bottom:0">PO-'+o.id+'</span>'+
+        '<div class="tqp '+tc+'"><span class="tqpt">'+o.type+'</span><span class="tqpn">'+o.number+'</span></div>'+
+        '<div class="dc">'+o.weight+'</div><div class="dc cc">'+o.cut+'</div>'+
+        '<div style="margin-left:auto;display:flex;gap:5px;">'+
+          '<button class="lb eb" onclick="closeM(\'mo-va\');openEdit('+o.id+')">Edit</button>'+
+          '<button class="lb db" onclick="closeM(\'mo-va\');openDel('+o.id+')">Delete</button>'+
+          '<button class="lb sb" onclick="closeM(\'mo-va\');sendO('+o.id+')">Send</button>'+
+        '</div>';
+      ct.appendChild(r);
+    });
+    openM('mo-va');
+  }
+
+  function openHist(){
+    const ct=document.getElementById('hil'); ct.innerHTML='';
+    if(hist.length===0){
+      ct.innerHTML='<div style="color:var(--muted);text-align:center;padding:26px;font-size:.87rem;">No sent orders yet.</div>';
+    } else {
+      hist.forEach(o=>{
+        const tc=o.type==='Combo'?'tqc':'tqp2';
+        const r=document.createElement('div'); r.className='hc';
+        r.innerHTML=
+          '<span class="on2" style="margin-bottom:0">PO-'+o.id+'</span>'+
+          '<div class="tqp '+tc+'"><span class="tqpt">'+o.type+'</span><span class="tqpn">'+o.number+'</span></div>'+
+          '<div class="dc">'+o.weight+'</div><div class="dc cc">'+o.cut+'</div>'+
+          '<div class="ht">'+o.sdt+' '+o.sat+'</div>';
+        ct.appendChild(r);
+      });
+    }
+    openM('mo-hi');
+  }
+
+  function openM(id){document.getElementById(id).classList.add('open');}
+  function closeM(id){document.getElementById(id).classList.remove('open');}
+  renderQ();
+</script>
+</body>
+</html>
